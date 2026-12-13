@@ -1,0 +1,211 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, Image, Alert } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { Audio } from 'expo-av';
+
+const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator();
+
+// --- FAMILY MEMBERS ---
+const FAMILY = [
+  { id: '1', name: 'James Essen', role: 'Admin - Dad', color: '#6C5CE7' },
+  { id: '2', name: 'Endurance Essen', role: 'Wife / Mum', color: '#E84393' },
+  { id: '3', name: 'Emilia', role: 'Family', color: '#00B894' },
+  { id: '4', name: 'Rosemary', role: 'Family', color: '#FDCB6E' },
+];
+
+// --- LOGIN SCREEN ---
+function LoginScreen({ navigation }) {
+  const [name, setName] = useState('');
+  return (
+    <View style={styles.center}>
+      <Text style={styles.logo}>👨‍👩‍👧 FAMILY{"\n"}CONNECT</Text>
+      <Text style={styles.sub}>One family. One place.</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="Enter your name e.g. James Essen"
+        value={name}
+        onChangeText={setName}
+      />
+      <TouchableOpacity
+        style={styles.btn}
+        onPress={() => {
+          if(!name) return Alert.alert('Enter your name');
+          navigation.replace('Main', { myName: name });
+        }}>
+        <Text style={styles.btnText}>JOIN FAMILY →</Text>
+      </TouchableOpacity>
+      <Text style={styles.small}>Members: James, Endurance, Emilia, Rosemary</Text>
+    </View>
+  );
+}
+
+// --- CHATS LIST ---
+function ChatsScreen({ navigation, route }) {
+  const myName = route.params?.myName || 'James';
+  return (
+    <View style={styles.container}>
+      <Text style={styles.header}>Chats - Hi {myName}</Text>
+      <FlatList
+        data={FAMILY}
+        keyExtractor={item => item.id}
+        renderItem={({ item }) => (
+          <TouchableOpacity style={styles.card} onPress={() => navigation.navigate('ChatRoom', { person: item, myName })}>
+            <View style={[styles.avatar, { backgroundColor: item.color }]}>
+              <Text style={styles.avatarText}>{item.name[0]}</Text>
+            </View>
+            <View style={{flex:1}}>
+              <Text style={styles.name}>{item.name}</Text>
+              <Text style={styles.lastMsg}>Tap to chat • Voice note • Files</Text>
+            </View>
+            <Text>💬</Text>
+          </TouchableOpacity>
+        )}
+      />
+      <TouchableOpacity style={styles.groupBtn} onPress={() => navigation.navigate('ChatRoom', { person: {name: 'FAMILY GROUP', color: '#6C5CE7'}, myName })}>
+        <Text style={styles.btnText}>👨‍👩‍👧 FAMILY GROUP CHAT</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+// --- CHAT ROOM WITH VOICE NOTE ---
+function ChatRoom({ route }) {
+  const { person, myName } = route.params;
+  const [messages, setMessages] = useState([
+    { id: '1', sender: person.name, text: `Hi ${myName}, welcome to Family Connect ❤️`, type: 'text' },
+  ]);
+  const [text, setText] = useState('');
+  const [recording, setRecording] = useState(null);
+  const [isRecording, setIsRecording] = useState(false);
+
+  const sendText = () => {
+    if(!text) return;
+    setMessages([...messages, { id: Date.now().toString(), sender: myName, text, type: 'text' }]);
+    setText('');
+  };
+
+  const startRecording = async () => {
+    try {
+      await Audio.requestPermissionsAsync();
+      await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
+      const { recording } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
+      setRecording(recording);
+      setIsRecording(true);
+    } catch(e) { Alert.alert('Mic permission needed'); }
+  };
+
+  const stopRecording = async () => {
+    if(!recording) return;
+    await recording.stopAndUnloadAsync();
+    setMessages([...messages, { id: Date.now().toString(), sender: myName, text: '🎤 Voice Note - ' + new Date().toLocaleTimeString(), type: 'voice' }]);
+    setRecording(null);
+    setIsRecording(false);
+  };
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.chatHeader}>Chat with {person.name}</Text>
+      <FlatList
+        data={messages}
+        keyExtractor={item => item.id}
+        renderItem={({ item }) => (
+          <View style={[styles.msg, item.sender === myName ? styles.myMsg : styles.otherMsg]}>
+            <Text style={styles.msgSender}>{item.sender}</Text>
+            <Text>{item.text}</Text>
+          </View>
+        )}
+      />
+      <View style={styles.inputRow}>
+        <TextInput style={[styles.input, {flex:1, marginBottom:0}]} placeholder="Type message..." value={text} onChangeText={setText} />
+        <TouchableOpacity style={styles.sendBtn} onPress={sendText}><Text>➤</Text></TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.micBtn, { backgroundColor: isRecording ? 'red' : '#FDCB6E' }]}
+          onPress={isRecording ? stopRecording : startRecording}>
+          <Text>{isRecording ? '■ Stop' : '🎤'}</Text>
+        </TouchableOpacity>
+      </View>
+      <Text style={styles.small}>{isRecording ? 'Recording... Tap Stop to send' : 'Hold Mic to send voice note • 📎 to send file in Part 2'}</Text>
+    </View>
+  );
+}
+
+// --- FEED (Preview for Part 3) ---
+function FeedScreen() {
+  return (
+    <View style={styles.center}>
+      <Text style={styles.header}>Family Feed</Text>
+      <Text>Coming in Part 2 - Post photos, birthdays, celebrations 🎂</Text>
+      <View style={styles.card}><Text>🎂 Happy Birthday Endurance! ❤️{'\n'}From James Essen</Text></View>
+    </View>
+  );
+}
+
+// --- FAMILY MEMBERS ---
+function MembersScreen() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.header}>Family Members</Text>
+      <FlatList data={FAMILY} keyExtractor={i=>i.id} renderItem={({item})=>(
+        <View style={styles.card}>
+          <View style={[styles.avatar, {backgroundColor: item.color}]}><Text style={styles.avatarText}>{item.name[0]}</Text></View>
+          <View><Text style={styles.name}>{item.name}</Text><Text>{item.role}</Text></View>
+        </View>
+      )} />
+      <TouchableOpacity style={styles.btn} onPress={()=>Alert.alert('Invite Link', 'https://familyconnect.app/invite/essen-family - Share on WhatsApp')}>
+        <Text style={styles.btnText}>+ INVITE FAMILY MEMBER</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function MainTabs({ route }) {
+  const myName = route.params?.myName;
+  return (
+    <Tab.Navigator screenOptions={{ headerShown: false }}>
+      <Tab.Screen name="Chats" component={ChatsScreen} initialParams={{myName}} options={{tabBarLabel:'💬 Chats'}} />
+      <Tab.Screen name="Feed" component={FeedScreen} options={{tabBarLabel:'📰 Feed'}} />
+      <Tab.Screen name="Family" component={MembersScreen} options={{tabBarLabel:'👨‍👩‍👧 Family'}} />
+    </Tab.Navigator>
+  );
+}
+
+export default function App() {
+  return (
+    <NavigationContainer>
+      <Stack.Navigator screenOptions={{headerShown:false}}>
+        <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="Main" component={MainTabs} />
+        <Stack.Screen name="ChatRoom" component={ChatRoom} options={{headerShown:true, title:'Family Connect'}} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex:1, backgroundColor:'#fff', padding:16 },
+  center: { flex:1, justifyContent:'center', alignItems:'center', padding:20, backgroundColor:'#fff' },
+  logo: { fontSize:32, fontWeight:'bold', textAlign:'center', color:'#6C5CE7' },
+  sub: { marginVertical:10, color:'#666' },
+  input: { borderWidth:1, borderColor:'#ddd', borderRadius:12, padding:12, width:'100%', marginBottom:12, backgroundColor:'#f9f9f9' },
+  btn: { backgroundColor:'#6C5CE7', padding:14, borderRadius:12, width:'100%', alignItems:'center', marginTop:10 },
+  btnText: { color:'#fff', fontWeight:'bold' },
+  small: { fontSize:12, color:'#888', marginTop:10, textAlign:'center' },
+  header: { fontSize:22, fontWeight:'bold', marginBottom:16 },
+  card: { flexDirection:'row', alignItems:'center', backgroundColor:'#f5f5ff', padding:12, borderRadius:12, marginBottom:10, gap:10 },
+  avatar: { width:50, height:50, borderRadius:25, justifyContent:'center', alignItems:'center' },
+  avatarText: { color:'#fff', fontSize:20, fontWeight:'bold' },
+  name: { fontWeight:'bold', fontSize:16 },
+  lastMsg: { color:'#888', fontSize:12 },
+  groupBtn: { backgroundColor:'#E84393', padding:14, borderRadius:12, alignItems:'center', marginTop:10 },
+  chatHeader: { fontSize:18, fontWeight:'bold', marginBottom:12 },
+  msg: { padding:10, borderRadius:12, marginBottom:8, maxWidth:'80%' },
+  myMsg: { backgroundColor:'#D6D0FF', alignSelf:'flex-end' },
+  otherMsg: { backgroundColor:'#eee', alignSelf:'flex-start' },
+  msgSender: { fontSize:10, fontWeight:'bold', color:'#555' },
+  inputRow: { flexDirection:'row', gap:8, alignItems:'center', marginTop:10 },
+  sendBtn: { backgroundColor:'#6C5CE7', padding:12, borderRadius:20 },
+  micBtn: { padding:12, borderRadius:20 },
+});
